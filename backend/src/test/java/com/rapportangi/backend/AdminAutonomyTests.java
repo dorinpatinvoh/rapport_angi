@@ -81,7 +81,7 @@ class AdminAutonomyTests {
     }
     if (role.equals("DIRECTEUR_COMMERCIAL")) {
       u.setDirectorCountry(country);
-      u.setProjects(Set.of("AZO", "ZEHAMI"));
+      u.setProjects(Set.of("AZO"));
     }
     return users.saveAndFlush(u);
   }
@@ -434,7 +434,7 @@ class AdminAutonomyTests {
       auth(f.root)
     );
     assertEquals(f.candidate.getId(), result.id());
-    assertEquals(Set.of("AZO", "ZEHAMI"), result.projects());
+    assertEquals(Set.of("AZO"), result.projects());
     assertFalse(f.director.isEnabled());
     assertNull(f.director.getDirectorCountry());
     assertEquals(
@@ -452,6 +452,76 @@ class AdminAutonomyTests {
         f.director.getId(),
         auth(f.root)
       )
+    );
+  }
+
+  @Test
+  void replacementOnlyTouchesTheDirectorOfTheSameProject() {
+    var f = fixture();
+    var other = new User();
+    other.setFirstName("other-project");
+    other.setLastName("Test");
+    other.setEmail("other-project@autonomy.test");
+    other.setPassword("not-a-login-hash");
+    other.setCountry("BJ");
+    other.setTeam("ZEHAMI");
+    other.setRoles(Set.of(roles.findByName("DIRECTEUR_COMMERCIAL").orElseThrow()));
+    other.setDirectorCountry("BJ");
+    other.setProjects(Set.of("ZEHAMI"));
+    users.saveAndFlush(other);
+    var result = sales.replaceDirector(
+      "BJ",
+      other.getId(),
+      f.candidate.getId(),
+      auth(f.root)
+    );
+    assertEquals(Set.of("ZEHAMI"), result.projects());
+    assertFalse(other.isEnabled());
+    assertTrue(f.director.isEnabled());
+    assertEquals(Set.of("AZO"), f.director.getProjects());
+  }
+
+  @Test
+  void legacyTwoProjectDirectorMustChooseAProjectBeforeReplacement() {
+    var f = fixture();
+    f.director.setProjects(Set.of("AZO", "ZEHAMI"));
+    users.saveAndFlush(f.director);
+    denied(409, () ->
+      sales.replaceDirector(
+        "BJ",
+        f.director.getId(),
+        f.candidate.getId(),
+        auth(f.root)
+      )
+    );
+    assertTrue(f.director.isEnabled());
+    var chosen = sales.assign(
+      f.director.getId(),
+      "DIRECTEUR_COMMERCIAL",
+      "ZEHAMI",
+      null,
+      null,
+      "BJ",
+      Set.of("ZEHAMI"),
+      null,
+      auth(f.root)
+    );
+    assertEquals(Set.of("ZEHAMI"), chosen.projects());
+    assertEquals(
+      Set.of("AZO"),
+      sales
+        .assign(
+          f.candidate.getId(),
+          "DIRECTEUR_COMMERCIAL",
+          "AZO",
+          null,
+          null,
+          "BJ",
+          Set.of("AZO"),
+          null,
+          auth(f.root)
+        )
+        .projects()
     );
   }
 

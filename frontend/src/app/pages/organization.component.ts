@@ -14,8 +14,8 @@ import { apiError } from "../core/report.service";
         <p class="eyebrow">Les bonnes personnes, au bon endroit</p>
         <h1>Organisation et zones</h1>
         <p class="text-secondary">
-          Un directeur par pays. Des projets et des équipes clairement
-          rattachés.
+          Un directeur par projet dans chaque pays. Des équipes clairement
+          rattachées.
         </p>
       </div>
       @if (auth.isDirector()) {
@@ -33,8 +33,14 @@ import { apiError } from "../core/report.service";
     }
     @if (members().some(unconfigured)) {
       <p class="alert alert-warning">
-        Un directeur doit encore recevoir son pays et ses projets. Le super
+        Un directeur doit encore recevoir son pays et son projet. Le super
         administrateur peut le configurer avec Affecter / nommer.
+      </p>
+    }
+    @if (auth.isSuperAdmin() && members().some(needsSingleProject)) {
+      <p class="alert alert-warning">
+        Un directeur suit encore deux projets. Choisissez son projet unique avec
+        Affecter / nommer avant de nommer un autre directeur dans ce pays.
       </p>
     }
     <div class="overview-strip">
@@ -62,8 +68,8 @@ import { apiError } from "../core/report.service";
           responsable
         </summary>
         <p class="text-secondary mt-3">
-          Le compte sera actif immédiatement. Un directeur peut suivre plusieurs
-          projets de son pays.
+          Le compte sera actif immédiatement. Chaque directeur gère un seul
+          projet de son pays.
         </p>
         <form (ngSubmit)="createManager()" #createForm="ngForm">
           <div class="row g-3">
@@ -159,39 +165,31 @@ import { apiError } from "../core/report.service";
                 }
               </select>
             </div>
-            @if (newRole === "DIRECTEUR_COMMERCIAL") {
-              <fieldset class="col-12">
-                <legend class="form-label">Projets du directeur</legend>
-                @for (p of allProjects; track p) {
-                  <label class="check-chip"
-                    ><input
-                      type="checkbox"
-                      [checked]="newProjects.includes(p)"
-                      (change)="toggleNew(p)"
-                    />{{ p }}</label
-                  >
+            <div class="col-sm-6">
+              <label for="managerTeam" class="form-label">{{
+                newRole === "DIRECTEUR_COMMERCIAL"
+                  ? "Projet du directeur"
+                  : "Équipe du responsable"
+              }}</label
+              ><select
+                id="managerTeam"
+                name="managerTeam"
+                [(ngModel)]="newAccount.team"
+                (ngModelChange)="newZoneConfigId = null"
+                class="form-select"
+                required
+              >
+                @for (p of allowedProjects(); track p) {
+                  <option [value]="p">{{ p }}</option>
                 }
-                <p class="form-text">
-                  Un seul directeur par pays, même s’il gère plusieurs projets.
-                </p>
-              </fieldset>
-            } @else {
-              <div class="col-sm-6">
-                <label for="managerTeam" class="form-label"
-                  >Équipe du responsable</label
-                ><select
-                  id="managerTeam"
-                  name="managerTeam"
-                  [(ngModel)]="newAccount.team"
-                  (ngModelChange)="newZoneConfigId = null"
-                  class="form-select"
-                  required
+              </select>
+              @if (newRole === "DIRECTEUR_COMMERCIAL") {
+                <span class="form-text"
+                  >Un seul directeur par projet dans chaque pays.</span
                 >
-                  @for (p of allowedProjects(); track p) {
-                    <option [value]="p">{{ p }}</option>
-                  }
-                </select>
-              </div>
+              }
+            </div>
+            @if (newRole === "SUPERVISEUR") {
               <div class="col-sm-6">
                 <label for="managerLevel" class="form-label"
                   >Niveau de la nouvelle zone</label
@@ -252,11 +250,7 @@ import { apiError } from "../core/report.service";
           </div>
           <button
             class="btn btn-primary mt-3"
-            [disabled]="
-              createForm.invalid ||
-              busy() ||
-              (newRole === 'DIRECTEUR_COMMERCIAL' && !newProjects.length)
-            "
+            [disabled]="createForm.invalid || busy()"
           >
             {{ busy() ? "Enregistrement…" : "Créer le responsable" }}
           </button>
@@ -402,7 +396,8 @@ import { apiError } from "../core/report.service";
           @if (
             auth.isSuperAdmin() &&
             m.role === "DIRECTEUR_COMMERCIAL" &&
-            m.configured
+            m.configured &&
+            m.projects.length === 1
           ) {
             <button
               class="btn btn-outline-primary mt-2"
@@ -457,11 +452,12 @@ import { apiError } from "../core/report.service";
       <section class="panel mt-4" id="director-replacement">
         <p class="eyebrow">Administration globale</p>
         <h2 class="h4">
-          Remplacer le directeur de {{ countryLabel(m.country) }}
+          Remplacer le directeur {{ m.projects[0] }} de
+          {{ countryLabel(m.country) }}
         </h2>
         <p>
-          Le nouveau responsable reprend les projets
-          {{ m.projects.join(" / ") }}. Le directeur actuel sera désactivé, avec
+          Le nouveau responsable reprend le projet
+          {{ m.projects[0] }}. Le directeur actuel sera désactivé, avec
           conservation de son compte et de son historique. En cas de refus, le
           directeur actuel reste en place.
         </p>
@@ -538,36 +534,28 @@ import { apiError } from "../core/report.service";
                 }
               </select>
             </div>
-            @if (role === "DIRECTEUR_COMMERCIAL") {
-              <fieldset class="col-12">
-                <legend class="form-label">Projets affectés</legend>
-                @for (p of allProjects; track p) {
-                  <label class="check-chip"
-                    ><input
-                      type="checkbox"
-                      [checked]="projects.includes(p)"
-                      (change)="toggleProject(p)"
-                    />{{ p }}</label
-                  >
+            <div class="col-sm-6">
+              <label for="assignmentTeam" class="form-label">{{
+                role === "DIRECTEUR_COMMERCIAL"
+                  ? "Projet du directeur"
+                  : "Équipe"
+              }}</label
+              ><select
+                id="assignmentTeam"
+                name="team"
+                [(ngModel)]="team"
+                (ngModelChange)="supervisorId = null; zoneConfigId = null"
+                class="form-select"
+                required
+              >
+                @if (!team) {
+                  <option value="">Choisir le projet</option>
                 }
-              </fieldset>
-            } @else {
-              <div class="col-sm-6">
-                <label for="assignmentTeam" class="form-label">Équipe</label
-                ><select
-                  id="assignmentTeam"
-                  name="team"
-                  [(ngModel)]="team"
-                  (ngModelChange)="supervisorId = null; zoneConfigId = null"
-                  class="form-select"
-                  required
-                >
-                  @for (p of allowedProjects(); track p) {
-                    <option [value]="p">{{ p }}</option>
-                  }
-                </select>
-              </div>
-            }
+                @for (p of allowedProjects(); track p) {
+                  <option [value]="p">{{ p }}</option>
+                }
+              </select>
+            </div>
             @if (role === "SUPERVISEUR") {
               <div class="col-sm-6">
                 <label for="assignmentLevel" class="form-label"
@@ -646,11 +634,7 @@ import { apiError } from "../core/report.service";
           <div class="d-flex gap-2 flex-wrap">
             <button
               class="btn btn-primary"
-              [disabled]="
-                f.invalid ||
-                busy() ||
-                (role === 'DIRECTEUR_COMMERCIAL' && !projects.length)
-              "
+              [disabled]="f.invalid || busy()"
             >
               Enregistrer l'affectation</button
             ><button
@@ -677,6 +661,8 @@ export class OrganizationComponent {
   readonly busy = signal(false);
   readonly loading = signal(false);
   readonly allProjects = ["AZO", "ZEHAMI"];
+  readonly needsSingleProject = (m: Member) =>
+    m.role === "DIRECTEUR_COMMERCIAL" && m.configured && m.projects.length > 1;
   query = "";
   roleFilter = "";
   countryFilter = "";
@@ -685,7 +671,6 @@ export class OrganizationComponent {
   zone = "";
   country = "BJ";
   zoneLevel = "COMMUNE";
-  projects: string[] = [];
   supervisorId: number | null = null;
   newAccount = {
     firstName: "",
@@ -698,7 +683,6 @@ export class OrganizationComponent {
   newRole = "SUPERVISEUR";
   newZone = "";
   newLevel = "COMMUNE";
-  newProjects = ["AZO", "ZEHAMI"];
   countryCode = "";
   countryName = "";
   readonly unconfigured = (m: Member) => m.enabled && !m.configured;
@@ -848,16 +832,6 @@ export class OrganizationComponent {
         (!this.countryFilter || m.country === this.countryFilter),
     );
   }
-  toggleNew(p: string) {
-    this.newProjects = this.newProjects.includes(p)
-      ? this.newProjects.filter((x) => x !== p)
-      : [...this.newProjects, p];
-  }
-  toggleProject(p: string) {
-    this.projects = this.projects.includes(p)
-      ? this.projects.filter((x) => x !== p)
-      : [...this.projects, p];
-  }
   supervisorName(id: number | null) {
     return this.members().find((m) => m.id === id)?.name || "À affecter";
   }
@@ -899,13 +873,7 @@ export class OrganizationComponent {
     this.busy.set(true);
     this.error.set("");
     this.success.set("");
-    const account = {
-      ...this.newAccount,
-      team:
-        this.newRole === "DIRECTEUR_COMMERCIAL"
-          ? this.newProjects[0] || "AZO"
-          : this.newAccount.team,
-    };
+    const account = { ...this.newAccount };
     this.auth
       .csrf()
       .pipe(
@@ -914,7 +882,8 @@ export class OrganizationComponent {
             account,
             role: this.newRole,
             zone: this.newRole === "SUPERVISEUR" ? this.newZone : "",
-            projects: this.newProjects,
+            projects:
+              this.newRole === "DIRECTEUR_COMMERCIAL" ? [account.team] : [],
             zoneLevel: this.newLevel,
             zoneConfigId:
               this.newRole === "SUPERVISEUR" ? this.newZoneConfigId : null,
@@ -968,12 +937,14 @@ export class OrganizationComponent {
   edit(m: Member) {
     this.selected.set(m);
     this.role = m.role;
-    this.team = m.team || this.allowedProjects()[0] || "AZO";
+    // A legacy two-project director must get an explicit choice, not a guess.
+    this.team = this.needsSingleProject(m)
+      ? ""
+      : m.projects[0] || m.team || this.allowedProjects()[0] || "AZO";
     this.zone = m.zone || "";
     this.zoneConfigId = m.zoneConfigId;
     this.country = m.country;
     this.zoneLevel = m.zoneLevel || "COMMUNE";
-    this.projects = [...m.projects];
     this.supervisorId = m.supervisorId;
     this.error.set("");
     setTimeout(() =>
@@ -994,13 +965,10 @@ export class OrganizationComponent {
         switchMap(() =>
           this.api.assign(m.id, {
             role: this.role,
-            team:
-              this.role === "DIRECTEUR_COMMERCIAL"
-                ? this.projects[0] || "AZO"
-                : this.team,
+            team: this.team,
             zone: this.zone,
             country: this.country,
-            projects: this.projects,
+            projects: this.role === "DIRECTEUR_COMMERCIAL" ? [this.team] : [],
             zoneLevel: this.zoneLevel,
             zoneConfigId:
               this.role === "SUPERVISEUR" ? this.zoneConfigId : null,

@@ -125,10 +125,21 @@ class WorkspacePolicyTests {
   }
 
   @Test
-  void oneDirectorPerCountryWithMultipleProjects() {
-    denied(409, () ->
+  void oneDirectorPerProjectInEachCountry() {
+    // BJ still has a legacy director holding both projects: both slots are taken.
+    for (String project : java.util.List.of("AZO", "ZEHAMI")) denied(409, () ->
       sales.create(
-        data("duplicate@policy.test", "BJ", "AZO"),
+        data(project + "-duplicate@policy.test", "BJ", project),
+        "DIRECTEUR_COMMERCIAL",
+        null,
+        Set.of(project),
+        null,
+        auth(root)
+      )
+    );
+    denied(400, () ->
+      sales.create(
+        data("two-projects@policy.test", "TG", "AZO"),
         "DIRECTEUR_COMMERCIAL",
         null,
         Set.of("AZO", "ZEHAMI"),
@@ -136,17 +147,55 @@ class WorkspacePolicyTests {
         auth(root)
       )
     );
-    var created = sales.create(
-      data("togo@policy.test", "TG", "AZO"),
+    denied(400, () ->
+      sales.create(
+        data("mismatch@policy.test", "TG", "AZO"),
+        "DIRECTEUR_COMMERCIAL",
+        null,
+        Set.of("ZEHAMI"),
+        null,
+        auth(root)
+      )
+    );
+    var azo = sales.create(
+      data("togo-azo@policy.test", "TG", "AZO"),
       "DIRECTEUR_COMMERCIAL",
       null,
-      Set.of("AZO", "ZEHAMI"),
+      Set.of("AZO"),
       null,
       auth(root)
     );
-    assertEquals("TG", created.country());
-    assertEquals(Set.of("AZO", "ZEHAMI"), created.projects());
-    assertTrue(created.configured());
+    var zehami = sales.create(
+      data("togo-zehami@policy.test", "TG", "ZEHAMI"),
+      "DIRECTEUR_COMMERCIAL",
+      null,
+      Set.of("ZEHAMI"),
+      null,
+      auth(root)
+    );
+    assertEquals("TG", azo.country());
+    assertEquals(Set.of("AZO"), azo.projects());
+    assertEquals(Set.of("ZEHAMI"), zehami.projects());
+    assertTrue(azo.configured() && zehami.configured());
+    denied(409, () ->
+      sales.create(
+        data("togo-azo-2@policy.test", "TG", "AZO"),
+        "DIRECTEUR_COMMERCIAL",
+        null,
+        Set.of("AZO"),
+        null,
+        auth(root)
+      )
+    );
+    // Each director only sees the members of their own project.
+    var azoDirector = users.findById(azo.id()).orElseThrow();
+    var zehamiMember = user("tg-zehami", "COMMERCIAL", "TG", "ZEHAMI");
+    assertFalse(
+      sales
+        .members(auth(azoDirector))
+        .stream()
+        .anyMatch(m -> m.id().equals(zehamiMember.getId()))
+    );
     denied(403, () ->
       sales.create(
         data("escalation@policy.test", "TG", "AZO"),
@@ -362,7 +411,7 @@ class WorkspacePolicyTests {
   void databaseEnforcesTheDirectorSlotEvenOutsideTheService() {
     assertThrows(
       org.springframework.dao.DataIntegrityViolationException.class,
-      () -> user("pol-duplicate-db", "DIRECTEUR_COMMERCIAL", "BJ", "AZO")
+      () -> user("pol-duplicate-db", "DIRECTEUR_COMMERCIAL", "NG", "AZO")
     );
   }
 

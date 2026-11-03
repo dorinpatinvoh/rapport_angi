@@ -275,13 +275,15 @@ public class SalesManagementService {
       zone = selected.name;
       requestedLevel = selected.level;
     }
+    Set<String> projects = requestedProjects == null
+      ? Set.of(team)
+      : requestedProjects;
     boolean rightsChanged =
       !has(u, role) ||
       !Objects.equals(country, u.getCountry()) ||
       !Objects.equals(team, u.getTeam()) ||
       ("DIRECTEUR_COMMERCIAL".equals(role) &&
-        requestedProjects != null &&
-        !u.getProjects().equals(requestedProjects));
+        !u.getProjects().equals(projects));
     String oldCountry = u.getCountry(),
       oldTeam = u.getTeam();
     if (!manages(actor, u) || !scope(actor, country, team)) throw error(
@@ -314,18 +316,10 @@ public class SalesManagementService {
     countries
       .locked(country)
       .orElseThrow(() -> error(HttpStatus.BAD_REQUEST, "Pays inconnu."));
-    Set<String> projects =
-      requestedProjects == null
-        ? u.getProjects().isEmpty()
-          ? Set.of(team)
-          : new HashSet<>(u.getProjects())
-        : requestedProjects;
     if ("DIRECTEUR_COMMERCIAL".equals(role)) {
-      if (
-        projects.isEmpty() || !Set.of("AZO", "ZEHAMI").containsAll(projects)
-      ) throw error(
+      if (projects.size() != 1 || !projects.contains(team)) throw error(
         HttpStatus.BAD_REQUEST,
-        "Sélectionnez au moins un projet valide."
+        "Un directeur gère un seul projet : choisissez AZO ou ZEHAMI."
       );
       if (
         users
@@ -334,11 +328,12 @@ public class SalesManagementService {
           .anyMatch(
             other ->
               !other.getId().equals(id) &&
-              country.equals(other.getDirectorCountry())
+              country.equals(other.getDirectorCountry()) &&
+              other.getProjects().contains(team)
           )
       ) throw error(
         HttpStatus.CONFLICT,
-        "Un directeur est déjà nommé pour ce pays. Réaffectez-le d'abord."
+        "Un directeur est déjà nommé pour ce projet dans ce pays. Remplacez-le ou réaffectez-le d'abord."
       );
     }
     String level = requestedLevel == null ? u.getZoneLevel() : requestedLevel;
@@ -475,7 +470,7 @@ public class SalesManagementService {
           : team) +
         (cleanZone == null || cleanZone.isEmpty() ? "" : " · " + cleanZone),
       country,
-      "DIRECTEUR_COMMERCIAL".equals(role) ? null : team
+      team
     );
     if (
       !Objects.equals(oldCountry, country) || !Objects.equals(oldTeam, team)
@@ -653,15 +648,19 @@ public class SalesManagementService {
     var current = users
       .findAll()
       .stream()
-      .filter(u -> country.equals(u.getDirectorCountry()))
+      .filter(
+        u ->
+          u.getId().equals(expectedDirectorId) &&
+          country.equals(u.getDirectorCountry())
+      )
       .findFirst()
       .orElseThrow(() ->
-        error(HttpStatus.CONFLICT, "Aucun directeur nommé pour ce pays.")
+        error(
+          HttpStatus.CONFLICT,
+          "Ce compte ne dirige plus ce pays. Actualisez."
+        )
       );
-    if (
-      !current.getId().equals(expectedDirectorId) ||
-      current.getId().equals(candidateId)
-    ) throw error(
+    if (current.getId().equals(candidateId)) throw error(
       HttpStatus.CONFLICT,
       "Le directeur a changé ou le remplaçant est identique. Actualisez."
     );
@@ -681,7 +680,7 @@ public class SalesManagementService {
         !candidate.getId().equals(current.getId()))
     ) throw error(
       HttpStatus.BAD_REQUEST,
-      "Choisissez un compte du même pays, sans autre direction de pays."
+      "Choisissez un compte du même pays, sans autre direction."
     );
     if (
       !candidate.isEnabled() &&
@@ -693,11 +692,11 @@ public class SalesManagementService {
       HttpStatus.CONFLICT,
       "Activez d’abord le compte du remplaçant."
     );
-    var projects = new HashSet<>(current.getProjects());
-    if (projects.isEmpty()) throw error(
+    if (current.getProjects().size() != 1) throw error(
       HttpStatus.CONFLICT,
-      "Configurez les projets du directeur actuel."
+      "Choisissez d'abord le projet unique du directeur actuel avec Affecter / nommer."
     );
+    String project = current.getProjects().iterator().next();
     current.setDirectorCountry(null);
     current.setProjects(Set.of());
     current.setEnabled(false);
@@ -707,11 +706,11 @@ public class SalesManagementService {
     var result = assign(
       candidateId,
       "DIRECTEUR_COMMERCIAL",
-      projects.iterator().next(),
+      project,
       null,
       null,
       country,
-      projects,
+      Set.of(project),
       null,
       null,
       auth
@@ -719,14 +718,16 @@ public class SalesManagementService {
     comms.record(
       actor,
       "DIRECTOR_REPLACED",
-      "Direction du pays remplacée : " +
+      "Direction " +
+        project +
+        " remplacée : " +
         current.getFirstName() +
         " " +
         current.getLastName() +
         " → " +
         result.name(),
       country,
-      null
+      project
     );
     return result;
   }

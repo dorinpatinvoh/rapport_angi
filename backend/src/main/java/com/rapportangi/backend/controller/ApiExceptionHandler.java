@@ -38,7 +38,7 @@ public class ApiExceptionHandler {
     return ResponseEntity.status(409).body(
       Map.of(
         "message",
-        "Email, code de parrainage ou directeur du pays déjà utilisé."
+        "Email, code de parrainage ou directeur de ce projet déjà utilisé."
       )
     );
   }

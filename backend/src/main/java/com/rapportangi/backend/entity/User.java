@@ -44,8 +44,12 @@ public class User {
   @Column(name = "country_code", nullable = false, length = 2)
   private String country = "BJ";
 
-  @Column(name = "director_country", length = 2, unique = true)
+  @Column(name = "director_country", length = 2)
   private String directorCountry;
+
+  // Backs the unique (country, project) index; NULL for a legacy two-project director.
+  @Column(name = "director_project", length = 20)
+  private String directorProject;
 
   @Column(name = "zone_level", length = 20)
   private String zoneLevel;
@@ -88,6 +92,7 @@ public class User {
 
   public void setProjects(Set<String> values) {
     projects = new HashSet<>(values);
+    directorProject = values.size() == 1 ? values.iterator().next() : null;
   }
 
   @Column(name = "zone_config_id")
