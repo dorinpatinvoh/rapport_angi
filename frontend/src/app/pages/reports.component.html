@@ -637,7 +637,13 @@
       Actualiser
     </button>
   </div>
-  <div class="panel mb-3">
+  <details class="panel mb-3 report-filters" [open]="filtersOpen">
+    <summary class="fw-semibold">
+      Filtrer les rapports
+      @if (activeFilters()) {
+        <span class="team-pill ms-2">{{ activeFilters() }} actif(s)</span>
+      }
+    </summary>
     <label for="dailyFilter" class="form-label">Journée (facultatif)</label
     ><input
       id="dailyFilter"
@@ -654,7 +660,11 @@
           id="search"
           type="search"
           class="form-control"
-          placeholder="Titre, contenu ou commercial"
+          [placeholder]="
+            auth.isCommercial()
+              ? 'Titre ou contenu'
+              : 'Titre, contenu ou commercial'
+          "
           (input)="query.set(search.value)"
         />
       </div>
@@ -673,21 +683,23 @@
           <option value="CONFIRMED">Confirmé</option>
         </select>
       </div>
-      <div class="col-sm-6 col-md-3">
-        <label for="filterTeam" class="form-label">Équipe</label
-        ><select
-          #filterTeam
-          id="filterTeam"
-          class="form-select"
-          (change)="teamFilter.set(filterTeam.value)"
-        >
-          <option value="">Toutes</option>
-          <option value="AZO">AZO</option>
-          <option value="ZEHAMI">Zehami</option>
-        </select>
-      </div>
+      @if (showTeamFilter()) {
+        <div class="col-sm-6 col-md-3">
+          <label for="filterTeam" class="form-label">Équipe</label
+          ><select
+            #filterTeam
+            id="filterTeam"
+            class="form-select"
+            (change)="teamFilter.set(filterTeam.value)"
+          >
+            <option value="">Toutes</option>
+            <option value="AZO">AZO</option>
+            <option value="ZEHAMI">Zehami</option>
+          </select>
+        </div>
+      }
     </div>
-  </div>
+  </details>
   @if (loading()) {
     <p role="status">Chargement des rapports…</p>
   } @else {

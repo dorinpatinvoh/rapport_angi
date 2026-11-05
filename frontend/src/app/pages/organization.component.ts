@@ -227,7 +227,7 @@ import { apiError } from "../core/report.service";
                   }</select
                 ><a
                   routerLink="/grilles-objectifs"
-                  class="form-text d-inline-block"
+                  class="form-text d-inline-block tap-link"
                   >Configurer les grilles par zone</a
                 >
               </div>
@@ -349,12 +349,16 @@ import { apiError } from "../core/report.service";
             }}</span>
           </p>
           <p class="small text-secondary mb-2">
-            {{ countryLabel(m.country) }} ·
-            {{
-              m.role === "DIRECTEUR_COMMERCIAL"
-                ? m.projects.join(" / ") || "Sans affectation"
-                : m.team || "Projet à affecter"
-            }}
+            @if (m.role === "SUPER_ADMIN") {
+              Tous les pays et projets
+            } @else {
+              {{ countryLabel(m.country) }} ·
+              {{
+                m.role === "DIRECTEUR_COMMERCIAL"
+                  ? m.projects.join(" / ") || "Sans affectation"
+                  : m.team || "Projet à affecter"
+              }}
+            }
           </p>
           @if (m.role === "SUPERVISEUR") {
             <p class="small">

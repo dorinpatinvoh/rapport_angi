@@ -2,7 +2,7 @@ import { effect, untracked } from "@angular/core";
 import { CommunicationService } from "../core/communication.service";
 import { apiUrl } from "../core/api-url";
 import { Component, computed, inject, signal } from "@angular/core";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { Goal, SalesService, goalLabels } from "../core/sales.service";
 import { DatePipe } from "@angular/common";
 import { HttpClient } from "@angular/common/http";
@@ -35,6 +35,7 @@ export class ReportsComponent {
   private api = inject(ReportService);
   private sales = inject(SalesService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   readonly goalLabels = goalLabels;
   private comms = inject(CommunicationService);
   private lastGoalEvent = 0;
@@ -82,6 +83,21 @@ export class ReportsComponent {
   readonly query = signal("");
   readonly statusFilter = signal("");
   readonly teamFilter = signal("");
+  // Phones start with the filters folded so that the first report stays near the top.
+  readonly filtersOpen = window.matchMedia("(min-width: 768px)").matches;
+  // Only accounts that can see several projects have anything to filter by team.
+  readonly showTeamFilter = computed(
+    () => this.auth.isAdmin() || (this.auth.user()?.projects?.length ?? 0) > 1,
+  );
+  readonly activeFilters = computed(
+    () =>
+      [
+        this.dateFilter(),
+        this.query().trim(),
+        this.statusFilter(),
+        this.teamFilter(),
+      ].filter(Boolean).length,
+  );
   readonly integrationReady = signal(false);
   readonly label = statusLabel;
   readonly today = new Intl.DateTimeFormat("en-CA", {
@@ -262,6 +278,18 @@ export class ReportsComponent {
         next: (r) => this.integrationReady.set(r.configured),
         error: () => this.integrationReady.set(false),
       });
+    if (
+      this.route.snapshot.queryParamMap.has("nouveau") &&
+      this.auth.isCommercial()
+    ) {
+      this.edit();
+      // Drop the parameter so that a later refresh does not reopen an empty form.
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: {},
+        replaceUrl: true,
+      });
+    }
   }
   load(clearNotice = false) {
     if (clearNotice) this.success.set("");

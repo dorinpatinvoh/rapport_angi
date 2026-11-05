@@ -47,7 +47,7 @@ import { AuthService } from "../core/auth.service";
       <p class="text-center mt-3 mb-0 small text-secondary">
         Votre compte est créé par votre directeur ou votre administrateur.
       </p>
-      <a routerLink="/mot-de-passe-oublie" class="d-block text-center mt-3"
+      <a routerLink="/mot-de-passe-oublie" class="d-block text-center mt-3 tap-link"
         >Mot de passe oublié ?</a
       >
     </form>

@@ -1,10 +1,14 @@
 DirectoryIndex index.html
 Options -Indexes -MultiViews
 RewriteEngine On
+RewriteBase /
+# Stop here once on index.html, so that a rewrite can never loop (Apache answers 500 on a loop).
+RewriteRule ^index\.html$ - [L]
 # Real static files are served directly. Angular handles other routes.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^ index.html [L]
+# The leading slash matters: on shared hosting, a relative target gets the server path prepended.
+RewriteRule ^ /index.html [L]
 <IfModule mod_headers.c>
   <Files "index.html">
     Header set Cache-Control "no-cache"

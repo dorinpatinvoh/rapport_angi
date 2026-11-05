@@ -8,6 +8,7 @@ import {
   ReportService,
   statusLabel,
 } from "../core/report.service";
+import { AuthService } from "../core/auth.service";
 import { ObjectivesComponent } from "./objectives.component";
 @Component({
   selector: "app-dashboard",
@@ -21,9 +22,24 @@ import { ObjectivesComponent } from "./objectives.component";
           Synthèse des rapports accessibles à votre compte.
         </p>
       </div>
-      <a routerLink="/rapports" class="btn btn-primary align-self-start"
-        >Gérer les rapports</a
-      >
+      @if (auth.isCommercial()) {
+        <div class="d-flex flex-wrap gap-2 align-self-start">
+          <a
+            routerLink="/rapports"
+            [queryParams]="{ nouveau: 1 }"
+            class="btn btn-primary"
+            ><i aria-hidden="true" class="bi bi-plus-lg me-2"></i>Rédiger un
+            rapport</a
+          >
+          <a routerLink="/rapports" class="btn btn-outline-primary"
+            >Voir mes rapports</a
+          >
+        </div>
+      } @else {
+        <a routerLink="/rapports" class="btn btn-primary align-self-start"
+          >Gérer les rapports</a
+        >
+      }
     </div>
     <app-objectives />
     @if (error()) {
@@ -39,7 +55,7 @@ import { ObjectivesComponent } from "./objectives.component";
     } @else {
       <div class="row g-3 mb-4">
         @for (item of metrics(); track item.label) {
-          <div class="col-sm-6 col-xl-3">
+          <div class="col-6 col-xl-3">
             <div class="panel">
               <div class="metric">{{ item.value }}</div>
               <span class="text-secondary">{{ item.label }}</span>
@@ -51,7 +67,7 @@ import { ObjectivesComponent } from "./objectives.component";
         <h2 class="h5">Rapports récents</h2>
         @for (r of reports().slice(0, 5); track r.id) {
           <div class="border-bottom py-3">
-            <a routerLink="/rapports">{{ r.title }}</a>
+            <a routerLink="/rapports" class="tap-link">{{ r.title }}</a>
             <div class="small text-secondary">
               {{ r.authorName }} ·
               {{ r.createdAt | date: "dd/MM/yyyy HH:mm" }} ·
@@ -66,6 +82,7 @@ import { ObjectivesComponent } from "./objectives.component";
   `,
 })
 export class DashboardComponent {
+  readonly auth = inject(AuthService);
   private api = inject(ReportService);
   readonly reports = signal<Report[]>([]);
   readonly error = signal("");

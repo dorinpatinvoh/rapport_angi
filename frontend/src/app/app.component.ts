@@ -72,10 +72,12 @@ import {
             }
             @if (auth.isManagement()) {
               <a routerLink="/organisation" routerLinkActive="active"
-                >Organisation et zones</a
+                ><i class="bi bi-diagram-3" aria-hidden="true"></i>Organisation et
+                zones</a
               >
               <a routerLink="/syntheses" routerLinkActive="active"
-                >Synthèses et rapport général</a
+                ><i class="bi bi-journal-text" aria-hidden="true"></i>Synthèses et
+                rapport général</a
               >
             }
             <a routerLink="/communiques" routerLinkActive="active"

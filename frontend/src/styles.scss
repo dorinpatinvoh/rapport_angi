@@ -144,7 +144,7 @@ textarea.form-control {
   font-weight: 650;
 }
 .header-tag {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   color: var(--angi-purple);
 }
@@ -169,7 +169,7 @@ textarea.form-control {
 }
 .eyebrow {
   text-transform: uppercase;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.15em;
   font-weight: 750;
   color: var(--angi-purple);
@@ -375,7 +375,7 @@ summary {
     font-size: 0.82rem;
   }
   .header-tag {
-    font-size: 0.6rem;
+    font-size: 0.75rem;
   }
   .content {
     padding: 20px 14px;
@@ -410,10 +410,10 @@ summary {
     height: 48px;
   }
   .detail-letterhead .eyebrow {
-    font-size: 0.6rem;
+    font-size: 0.75rem;
   }
   .detail-letterhead p.text-secondary {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .team-logo {
     width: 48px;
@@ -493,7 +493,7 @@ body {
   margin-left: auto;
   background: var(--angi-purple);
   color: #fff;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   padding: 2px 7px;
   border-radius: 20px;
 }
@@ -526,7 +526,7 @@ body {
   margin-top: 3px;
 }
 .header-tag {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   color: var(--muted);
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -553,7 +553,7 @@ body {
   color: white;
   border: 3px solid #fff;
   border-radius: 20px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 1px 5px;
 }
 .content {
@@ -729,7 +729,7 @@ details[open] summary {
   place-items: center;
 }
 .member-card .team-pill {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 .assignment-panel {
   border-top: 3px solid var(--angi-orange);
@@ -840,12 +840,12 @@ details[open] summary {
 }
 .login-intro .eyebrow {
   color: #f9bc7c;
-  font-size: 0.67rem;
+  font-size: 0.75rem;
   opacity: 1;
 }
 .intro-label {
   display: block;
-  font-size: 0.69rem;
+  font-size: 0.75rem;
   opacity: 0.55;
   margin-top: 48px;
 }
@@ -953,7 +953,7 @@ summary:focus-visible {
     max-width: 70%;
   }
   .user-block span {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .user-block .btn {
     min-height: 38px;
@@ -1054,7 +1054,8 @@ summary:focus-visible {
   justify-content: space-between;
   gap: 12px;
 }
-.mobile-menu {
+/* Same specificity as button.btn, which would otherwise show it on large screens. */
+button.mobile-menu {
   display: none;
 }
 .btn-outline-primary {
@@ -1121,7 +1122,7 @@ summary:focus-visible {
 .goal-grid-table .goal-grid-head {
   background: #faf7fc;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 .goal-grid-table strong {
   overflow-wrap: anywhere;
@@ -1138,5 +1139,49 @@ summary:focus-visible {
     gap: 7px;
     padding: 10px;
     font-size: 0.76rem;
+  }
+}
+
+/* Touch screens: iPhones zoom into any field under 16px, and fingers need 44px targets. */
+@media (max-width: 767px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  details > summary {
+    padding-block: 11px;
+  }
+  .tap-link {
+    display: inline-block;
+    padding-block: 13px;
+  }
+  a.d-block.tap-link {
+    display: block;
+  }
+}
+
+/* Phones: keep the screen for the content rather than for the app header. */
+@media (max-width: 767px) {
+  .app-shell:not(.public-shell) .side {
+    padding: 8px 16px;
+    gap: 8px;
+  }
+  .app-shell:not(.public-shell) .brand-link img {
+    width: 36px;
+    height: 36px;
+  }
+  .app-shell:not(.public-shell) .brand-link {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .app-shell:not(.public-shell) .brand-link small,
+  .app-shell:not(.public-shell) .header-tag {
+    display: none;
+  }
+  .app-shell:not(.public-shell) .topbar {
+    min-height: 0;
+    padding: 6px 16px;
   }
 }
