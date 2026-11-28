@@ -314,6 +314,7 @@ Avant de lancer le service, configurer une base PostgreSQL dédiée aux rapports
 - `APP_PUBLIC_URL=https://rapports.angidsnpro.com` : adresse du frontend, utilisée notamment pour les liens de réinitialisation.
 - `SESSION_COOKIE_SECURE=true` : cookies de session transmis uniquement par HTTPS.
 - `SERVER_FORWARD_HEADERS_STRATEGY=framework` : prise en compte du proxy HTTPS de Render.
+- `CLIENT_IP_TRUST_CLOUDFLARE=true` : IP réelle du visiteur lue dans `CF-Connecting-IP` (posé par Cloudflare devant Render), uniquement quand la connexion vient du proxy interne privé de Render. `X-Forwarded-For` n'est jamais utilisé pour la sécurité : Render ne retire pas les valeurs envoyées par le client. Sans cette variable, la limite de connexion (5 échecs / 15 min) s'applique par e-mail et adresse du proxy.
 - Au premier démarrage d'une **nouvelle base**, `BOOTSTRAP_ADMIN_EMAIL` et `BOOTSTRAP_ADMIN_PASSWORD` créent le SUPER_ADMIN. Fournir son propre secret d'au moins 12 caractères, limité à 72 octets UTF-8. Retirer ces deux variables après la création du compte, puis redéployer. Ne pas activer `BOOTSTRAP_ADMIN_RESET_PASSWORD` pour une création normale.
 
 La nouvelle base sera initialisée par Flyway. Les données de la base locale ne sont pas transférées automatiquement. Ne pas pointer ce service vers la base métier d'AZO. Si des comptes ou rapports locaux doivent être conservés, préparer leur transfert avant de démarrer les saisies en ligne.

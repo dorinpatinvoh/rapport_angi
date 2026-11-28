@@ -58,9 +58,12 @@ public class SecurityConfig {
   @Bean
   SecurityFilterChain securityFilterChain(
     HttpSecurity http,
-    UserRepository users
+    UserRepository users,
+    @org.springframework.beans.factory.annotation.Value(
+      "${app.client-ip.trust-cloudflare:false}"
+    ) boolean trustCloudflare
   ) throws Exception {
-    var loginGuard = new LoginAttemptGuard();
+    var loginGuard = new LoginAttemptGuard(new ClientIpResolver(trustCloudflare));
     return http
       .cors(org.springframework.security.config.Customizer.withDefaults())
       .addFilterBefore(

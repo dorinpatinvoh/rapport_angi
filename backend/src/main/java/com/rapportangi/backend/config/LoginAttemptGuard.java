@@ -17,6 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Après MAX_FAILURES échecs pour un même couple (email, IP) dans la fenêtre,
  * les tentatives suivantes sont refusées en 429 jusqu'à la fin du blocage,
  * sans même vérifier le mot de passe. Une connexion réussie remet le compteur à zéro.
+ * L'IP vient de {@link ClientIpResolver} (jamais de X-Forwarded-For).
  * Stockage en mémoire : suffisant pour une instance unique.
  */
 public class LoginAttemptGuard extends OncePerRequestFilter {
@@ -32,13 +33,19 @@ public class LoginAttemptGuard extends OncePerRequestFilter {
   private final ConcurrentHashMap<String, Attempts> attempts =
     new ConcurrentHashMap<>();
   private final Clock clock;
+  private final ClientIpResolver clientIp;
 
-  public LoginAttemptGuard() {
-    this(Clock.systemUTC());
+  public LoginAttemptGuard(ClientIpResolver clientIp) {
+    this(Clock.systemUTC(), clientIp);
   }
 
   LoginAttemptGuard(Clock clock) {
+    this(clock, new ClientIpResolver(false));
+  }
+
+  LoginAttemptGuard(Clock clock, ClientIpResolver clientIp) {
     this.clock = clock;
+    this.clientIp = clientIp;
   }
 
   @Override
@@ -111,9 +118,9 @@ public class LoginAttemptGuard extends OncePerRequestFilter {
       });
   }
 
-  private static String key(HttpServletRequest request) {
+  private String key(HttpServletRequest request) {
     var email = request.getParameter("email");
     var normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
-    return normalized + "|" + request.getRemoteAddr();
+    return normalized + "|" + clientIp.resolve(request);
   }
 }
