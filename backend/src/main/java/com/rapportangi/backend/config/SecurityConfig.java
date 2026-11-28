@@ -60,10 +60,20 @@ public class SecurityConfig {
     HttpSecurity http,
     UserRepository users,
     @org.springframework.beans.factory.annotation.Value(
-      "${app.client-ip.trust-cloudflare:false}"
-    ) boolean trustCloudflare
+      "${app.client-ip.origin-secret:}"
+    ) String originSecret,
+    @org.springframework.beans.factory.annotation.Value(
+      "${app.client-ip.require-origin-secret:false}"
+    ) boolean requireOriginSecret
   ) throws Exception {
-    var loginGuard = new LoginAttemptGuard(new ClientIpResolver(trustCloudflare));
+    var clientIp = new ClientIpResolver(originSecret);
+    var loginGuard = new LoginAttemptGuard(clientIp);
+    if (requireOriginSecret) {
+      http.addFilterBefore(
+        new OriginVerificationFilter(clientIp),
+        org.springframework.web.filter.CorsFilter.class
+      );
+    }
     return http
       .cors(org.springframework.security.config.Customizer.withDefaults())
       .addFilterBefore(

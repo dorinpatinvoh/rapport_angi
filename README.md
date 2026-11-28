@@ -314,8 +314,20 @@ Avant de lancer le service, configurer une base PostgreSQL dédiée aux rapports
 - `APP_PUBLIC_URL=https://rapports.angidsnpro.com` : adresse du frontend, utilisée notamment pour les liens de réinitialisation.
 - `SESSION_COOKIE_SECURE=true` : cookies de session transmis uniquement par HTTPS.
 - `SERVER_FORWARD_HEADERS_STRATEGY=framework` : prise en compte du proxy HTTPS de Render.
-- `CLIENT_IP_TRUST_CLOUDFLARE=true` : IP réelle du visiteur lue dans `CF-Connecting-IP` (posé par Cloudflare devant Render), uniquement quand la connexion vient du proxy interne privé de Render. `X-Forwarded-For` n'est jamais utilisé pour la sécurité : Render ne retire pas les valeurs envoyées par le client. Sans cette variable, la limite de connexion (5 échecs / 15 min) s'applique par e-mail et adresse du proxy.
+- IP réelle du visiteur (limite de connexion) : voir « IP client derrière Render » ci-dessous. Sans configuration, aucun en-tête du visiteur n'est cru et la limite s'applique par e-mail + adresse du proxy Render.
 - Au premier démarrage d'une **nouvelle base**, `BOOTSTRAP_ADMIN_EMAIL` et `BOOTSTRAP_ADMIN_PASSWORD` créent le SUPER_ADMIN. Fournir son propre secret d'au moins 12 caractères, limité à 72 octets UTF-8. Retirer ces deux variables après la création du compte, puis redéployer. Ne pas activer `BOOTSTRAP_ADMIN_RESET_PASSWORD` pour une création normale.
+
+### IP client derrière Render
+
+`api-rapports.angidsnpro.com` est un CNAME non proxifié vers `rapport-angi.onrender.com` : le seul Cloudflare devant l'API est celui de Render, que nous ne contrôlons pas, et l'URL onrender.com est joignable directement. `X-Forwarded-For` (complété sans être nettoyé par Render) et `CF-Connecting-IP` ne sont donc jamais utilisés.
+
+Pour obtenir l'IP réelle et activer la limite globale par IP (30 échecs / 15 min, tous comptes confondus) :
+
+1. Mettre la zone `angidsnpro.com` sur Cloudflare et proxifier (nuage orange) `api-rapports`, en SSL « Full (strict) ».
+2. Rules > Transform Rules > Modify Request Header, pour le nom d'hôte `api-rapports.angidsnpro.com` : **Set static** `X-Angi-Origin-Verify` = un secret aléatoire d'au moins 32 caractères ; **Set dynamic** `X-Angi-Client-IP` = `ip.src`. « Set » écrase toute valeur envoyée par le visiteur.
+3. Sur Render : `CLIENT_IP_ORIGIN_SECRET` = le même secret. Après vérification que l'application fonctionne via le domaine, `CLIENT_IP_REQUIRE_ORIGIN_SECRET=true` refuse en 403 les appels directs à onrender.com.
+
+Ne jamais mettre ce secret dans Git, le frontend ou une capture.
 
 La nouvelle base sera initialisée par Flyway. Les données de la base locale ne sont pas transférées automatiquement. Ne pas pointer ce service vers la base métier d'AZO. Si des comptes ou rapports locaux doivent être conservés, préparer leur transfert avant de démarrer les saisies en ligne.
 

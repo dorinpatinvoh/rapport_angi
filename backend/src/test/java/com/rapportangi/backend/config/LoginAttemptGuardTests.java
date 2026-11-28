@@ -99,4 +99,45 @@ class LoginAttemptGuardTests {
     get.setRemoteAddr("1.1.1.1");
     assertEquals(200, status(guard, get));
   }
+
+  private static MockHttpServletRequest viaCloudflare(String email, String ip) {
+    var req = login(email, "10.21.157.68");
+    req.addHeader(ClientIpResolver.ORIGIN_HEADER, ClientIpResolverTests.SECRET);
+    req.addHeader(ClientIpResolver.CLIENT_IP_HEADER, ip);
+    return req;
+  }
+
+  @Test
+  void globalIpLimitStopsAttacksSpreadOverAccounts() throws Exception {
+    var clock = new MutableClock();
+    var guard = new LoginAttemptGuard(
+      clock,
+      new ClientIpResolver(ClientIpResolverTests.SECRET)
+    );
+    // 30 comptes différents, 1 échec chacun : la limite par compte ne se déclenche jamais.
+    for (int i = 0; i < LoginAttemptGuard.MAX_IP_FAILURES; i++) {
+      var req = viaCloudflare("victim" + i + "@angi.test", "198.51.100.7");
+      assertEquals(200, status(guard, req));
+      guard.recordFailure(req);
+    }
+    assertEquals(429, status(guard, viaCloudflare("new@angi.test", "198.51.100.7")));
+    // Une autre IP n'est pas touchée.
+    assertEquals(200, status(guard, viaCloudflare("new@angi.test", "203.0.113.50")));
+    clock.now = clock.now.plus(LoginAttemptGuard.BLOCK).plusSeconds(1);
+    assertEquals(200, status(guard, viaCloudflare("new@angi.test", "198.51.100.7")));
+  }
+
+  @Test
+  void globalIpLimitIsOffWhenIpIsNotTrusted() throws Exception {
+    // Sans secret, toutes les requêtes ont l'IP du proxy Render : une limite globale
+    // bloquerait tout le monde. Seule la limite par compte s'applique.
+    var guard = new LoginAttemptGuard(
+      new MutableClock(),
+      new ClientIpResolver(ClientIpResolverTests.SECRET)
+    );
+    for (int i = 0; i < LoginAttemptGuard.MAX_IP_FAILURES + 5; i++) {
+      guard.recordFailure(login("victim" + i + "@angi.test", "10.21.157.68"));
+    }
+    assertEquals(200, status(guard, login("new@angi.test", "10.21.157.68")));
+  }
 }
