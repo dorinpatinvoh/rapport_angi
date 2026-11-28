@@ -60,8 +60,13 @@ public class SecurityConfig {
     HttpSecurity http,
     UserRepository users
   ) throws Exception {
+    var loginGuard = new LoginAttemptGuard();
     return http
       .cors(org.springframework.security.config.Customizer.withDefaults())
+      .addFilterBefore(
+        loginGuard,
+        org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class
+      )
       .addFilterAfter(
         new SessionAccountFilter(users),
         org.springframework.web.filter.CorsFilter.class
@@ -97,8 +102,14 @@ public class SecurityConfig {
         login
           .loginProcessingUrl("/api/auth/login")
           .usernameParameter("email")
-          .successHandler((req, res, auth) -> res.setStatus(204))
-          .failureHandler((req, res, ex) -> res.sendError(401))
+          .successHandler((req, res, auth) -> {
+            loginGuard.recordSuccess(req);
+            res.setStatus(204);
+          })
+          .failureHandler((req, res, ex) -> {
+            loginGuard.recordFailure(req);
+            res.sendError(401);
+          })
       )
       .logout(logout ->
         logout

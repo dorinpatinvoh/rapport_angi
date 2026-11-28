@@ -80,7 +80,9 @@ export class LoginComponent {
           this.error.set(
             e.status === 401
               ? "E-mail ou mot de passe incorrect, ou compte désactivé."
-              : "Connexion impossible. Vérifiez que le serveur est disponible.",
+              : e.status === 429
+                ? "Trop de tentatives. Réessayez dans 15 minutes."
+                : "Connexion impossible. Vérifiez que le serveur est disponible.",
           ),
       });
   }
